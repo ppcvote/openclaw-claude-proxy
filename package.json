@@ -1,7 +1,7 @@
 {
   "name": "openclaw-claude-proxy",
   "version": "2.0.0",
-  "description": "Turn Claude Max ($200/mo) into a free OpenAI-compatible API for your AI agent fleet. Plugin system, multi-model routing, usage stats.",
+  "description": "No longer maintained, not recommended. Historical OpenAI-compatible proxy around the Claude Code CLI. To call Claude from agents, use an Anthropic API key and pay per use.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
