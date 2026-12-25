@@ -1,61 +1,30 @@
-# OpenClaw ↔ Claude Code Proxy (Enhanced)
+# OpenClaw ↔ Claude Code Proxy (Enhanced): no longer maintained
 
-> [!WARNING]
-> **Note (2026-09-26):** Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) bar automated access to the Services except through an Anthropic API key or where Anthropic explicitly permits it, and the [Claude help center](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account) says subscription usage is designed for ordinary use of Anthropic's own apps, names API key authentication as the preferred route for third-party tools, including open-source projects, and states that tools which attempt to route third-party traffic against subscription limits are prohibited. Routing an agent fleet through a Claude subscription, as this proxy does, falls in that territory. If you want agents to call Claude automatically, use an API key from the [Claude Console](https://platform.claude.com/) and pay per use. We stopped running this proxy ourselves on 2026-09-22.
+> [!CAUTION]
+> **This project is no longer maintained, and we don't recommend using it.** Claude subscription usage can't be used to run traffic from third-party tools such as this proxy. If you want agents or scripts to call Claude, call the Anthropic API with an API key from the [Claude Console](https://platform.claude.com/) and pay per use. You don't need this proxy for that.
+>
+> Sources: Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) bar automated access to the Services "except when you are accessing our Services via an Anthropic API Key or where we otherwise explicitly permit it", and the [Claude help center](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account) says subscription usage "is designed to support ordinary use of native Anthropic applications", names API key authentication as the preferred route for third-party tools, including open-source projects, and prohibits tools that "attempt to route third-party traffic against subscription limits". We stopped running this proxy ourselves on 2026-09-22.
 
-> Turn your $200/mo Claude Max subscription into a free AI API for your entire agent fleet.
+> [!CAUTION]
+> **中文說明：這個專案已停止維護，不建議使用。** Claude 訂閱額度不能拿來跑第三方工具（例如這支代理）的流量。要讓 Agent 或程式呼叫 Claude，請用 [Claude Console](https://platform.claude.com/) 的 API 金鑰直接呼叫 Anthropic API，依用量付費，不需要這支代理。依據：Anthropic [消費者條款](https://www.anthropic.com/legal/consumer-terms)與[官方說明](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account)。我們自己在 2026-09-22 已停用。
 
-**One proxy. All models. Zero API cost.**
+## Historical record
 
-```
-Your Agents → This Proxy (localhost:3456) → claude --print → Claude Max subscription
-                                                              ↓
-                                              Opus 4.6 / Sonnet 4.6 / Haiku 4.5
-```
+Everything below describes how the proxy worked while we ran it (March to September 2026). It is kept only as a record. Install steps, the subscription prerequisite, the OpenClaw provider config and the cost comparison have been removed. Don't use this code to route traffic through a Claude subscription.
 
-## What's New (Ultra Lab Enhanced)
+### What we added to the original
 
 | Feature | Original | Enhanced |
 |---------|----------|----------|
-| Usage stats | None | `GET /stats` — requests, tokens, cost savings |
+| Usage stats | None | `GET /stats`: requests, tokens, estimated cost figures |
 | Multi-model | Opus only | Opus / Sonnet / Haiku via `model` param |
 | Retry | None | Auto-retry on CLI failures (`MAX_RETRIES`) |
 | Plugin system | None | Pre/post processing hooks (`plugins/` dir) |
 | Content filter | None | Blocks API keys, tokens, IPs from responses |
-| Cost tracker | None | Daily savings report vs API pricing |
+| Cost tracker | None | Daily cost estimate report vs API pricing |
 | Language enforcer | None | Auto-detects zh-TW and reinforces language |
 
-## Quick Start
-
-```bash
-# 1. Clone
-git clone https://github.com/ppcvote/openclaw-claude-proxy.git
-cd openclaw-claude-proxy
-
-# 2. Install
-npm install
-
-# 3. Configure
-cp .env.example .env
-# Edit .env — set your API_KEY
-
-# 4. Run
-node server.js
-```
-
-## Prerequisites
-
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and authenticated
-- [Claude Max subscription](https://claude.ai) ($200/mo) — gives unlimited `claude --print` usage
-- Node.js 18+
-
-```bash
-# Verify CLI works
-claude --version
-echo "hello" | claude --print
-```
-
-## Configuration
+### Configuration (as it was)
 
 ```env
 PORT=3456                    # Proxy port
@@ -68,65 +37,11 @@ MAX_TOOL_TURNS=10            # Max tool execution turns
 PLUGINS_DIR=./plugins        # Plugin directory
 ```
 
-## Usage
+### API shape (as it was)
 
-### OpenAI-compatible API
+The proxy exposed an OpenAI-compatible `POST /v1/chat/completions` endpoint and a `GET /stats` endpoint on `localhost:3456`. The `model` parameter picked the Claude model (`claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5`), and `"stream": true` returned simulated SSE.
 
-```bash
-curl http://localhost:3456/v1/chat/completions \
-  -H "Authorization: Bearer YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "claude-opus-4-6",
-    "messages": [
-      {"role": "system", "content": "You are a helpful assistant."},
-      {"role": "user", "content": "Hello!"}
-    ]
-  }'
-```
-
-### Multi-model routing
-
-```bash
-# Opus 4.6 — complex reasoning (default)
-"model": "claude-opus-4-6"
-
-# Sonnet 4.6 — fast, good quality
-"model": "claude-sonnet-4-6"
-
-# Haiku 4.5 — fastest, lightweight tasks
-"model": "claude-haiku-4-5"
-```
-
-### Streaming (simulated SSE)
-
-```bash
-curl http://localhost:3456/v1/chat/completions \
-  -H "Authorization: Bearer YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model": "claude-opus-4-6", "messages": [...], "stream": true}'
-```
-
-### Usage stats
-
-```bash
-curl http://localhost:3456/stats \
-  -H "Authorization: Bearer YOUR_API_KEY"
-```
-
-Returns:
-```json
-{
-  "totalRequests": 142,
-  "totalTokensEstimated": 85000,
-  "errors": 2,
-  "avgResponseMs": 7200,
-  "byModel": { "claude-opus-4-6": { "count": 130, "tokens": 80000 } },
-  "estimated_cost_saved": "$6.38 (vs API pricing)"
-}
-```
-
-## Plugin System
+### Plugin system
 
 Drop `.js` files in the `plugins/` directory. Each plugin exports:
 
@@ -147,67 +62,17 @@ module.exports = {
 };
 ```
 
-### Built-in plugins
-
 | Plugin | Type | Description |
 |--------|------|-------------|
 | `content-filter.js` | post | Redacts API keys, tokens, IPs from responses |
-| `cost-tracker.js` | post | Tracks daily cost savings to `proxy-cost-savings.json` |
+| `cost-tracker.js` | post | Writes a daily cost estimate to `proxy-cost-savings.json` |
 | `language-enforcer.js` | pre | Auto-detects Chinese and reinforces zh-TW language |
 
-## Connect to OpenClaw
-
-Add to your `openclaw.json`:
-
-```json
-{
-  "models": {
-    "providers": {
-      "claude-proxy": {
-        "baseUrl": "http://127.0.0.1:3456",
-        "api": "openai",
-        "apiKey": "YOUR_API_KEY",
-        "models": [{
-          "id": "claude-opus-4-6",
-          "name": "Claude Opus 4.6 (via Max subscription)",
-          "contextWindow": 200000,
-          "maxTokens": 16384,
-          "cost": { "input": 0, "output": 0 }
-        }]
-      }
-    }
-  }
-}
-```
-
-## Run as systemd service
-
-```bash
-sudo tee /etc/systemd/system/claude-proxy.service << EOF
-[Unit]
-Description=OpenClaw Claude Code Proxy
-After=network-online.target
-
-[Service]
-Type=simple
-ExecStart=/usr/bin/node /path/to/server.js
-WorkingDirectory=/path/to/openclaw-claude-proxy
-EnvironmentFile=/path/to/.env
-Restart=on-failure
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-sudo systemctl enable --now claude-proxy
-```
-
-## Architecture
+### Architecture (as it was)
 
 ```
 ┌───────────────────────────────────────────────────────┐
-│  Your Agent Fleet (OpenClaw / LangChain / custom)     │
+│  Agent Fleet (OpenClaw / LangChain / custom)          │
 │                                                        │
 │  Agent 1 ──┐                                          │
 │  Agent 2 ──┼── POST /v1/chat/completions ──┐          │
@@ -227,27 +92,16 @@ sudo systemctl enable --now claude-proxy
 │                  ▼                                     │
 │  ┌───────────────────────────────────────────────┐    │
 │  │  claude --print [--model sonnet|haiku]          │    │
-│  │  (Claude Code CLI, uses Max subscription)      │    │
+│  │  (Claude Code CLI)                              │    │
 │  └───────────────────────────────────────────────┘    │
 └───────────────────────────────────────────────────────┘
 ```
 
-## Cost comparison
-
-| | Anthropic API | Claude Max + This Proxy |
-|---|---|---|
-| Opus 4.6 | $15/M input, $75/M output | $200/mo flat |
-| 100K tokens/day | ~$225/mo | $200/mo |
-| 500K tokens/day | ~$1,125/mo | $200/mo |
-| Break-even | ~89K tokens/day | Everything above = free |
-
-If your agents generate >89K tokens/day, this proxy saves you money.
-
 ## Credits
 
 - Original: [51AutoPilot/openclaw-claude-proxy](https://github.com/51AutoPilot/openclaw-claude-proxy)
-- Enhanced by: [Ultra Lab](https://ultralab.tw) — AI product company, Taiwan
-- Built with: [OpenClaw](https://github.com/openclaw) + [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
+- Enhanced by: [Ultra Lab](https://ultralab.tw), AI product company, Taiwan
+- Built with: [OpenClaw](https://github.com/openclaw) + [Claude Code](https://code.claude.com/docs/en/overview)
 
 ## License
 
